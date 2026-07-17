@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Subscription Site</title>
+  <link rel="stylesheet" href="/css/payments.css">
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="/js/auth-core.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; margin-bottom: 30px; }
+    .logo { font-weight: bold; font-size: 1.2em; }
+    .locked { color: #dc3545; }
+    .unlocked { color: #28a745; }
+    #content { display: none; }
+    #paywall { text-align: center; padding: 60px 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Your Site</div>
+    <a id="auth-link" href="#" data-label="Sign in" data-href="/login.html">Sign in</a>
+  </header>
+
+  <main>
+    <!-- Paywall (shown if no active subscription) -->
+    <div id="paywall">
+      <h2 class="locked">🔒 Content Locked</h2>
+      <p>You need an active subscription to access this page.</p>
+      <a href="/subscribe.html" class="btn btn-verify">Get Access</a>
+    </div>
+
+    <!-- Protected content (shown if subscription is active) -->
+    <div id="content">
+      <h2 class="unlocked">✅ Welcome to Your Dashboard</h2>
+      <p>This is your protected content area. Only subscribers can see this.</p>
+      <p id="plan-info"></p>
+    </div>
+  </main>
+
+  <script>
+    function checkSubscription() {
+      var user = firebase.auth().currentUser;
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+
+      firebase.firestore().doc('subscriptions/' + user.uid).get().then(function(doc) {
+        var data = doc.data();
+        var isActive = false;
+
+        if (data && data.status === 'active') {
+          if (data.plan === 'lifetime') {
+            isActive = true;
+          } else if (data.expiresAt && new Date(data.expiresAt) > new Date()) {
+            isActive = true;
+          }
+        }
+
+        if (isActive) {
+          document.getElementById('paywall').style.display = 'none';
+          document.getElementById('content').style.display = 'block';
+          document.getElementById('plan-info').textContent = 'Plan: ' + (data.plan === 'lifetime' ? 'Lifetime' : 'Monthly') +
+            (data.expiresAt ? ' (expires: ' + new Date(data.expiresAt).toLocaleDateString() + ')' : '');
+        } else {
+          document.getElementById('paywall').style.display = 'block';
+          document.getElementById('content').style.display = 'none';
+        }
+      });
+    }
+
+    firebase.auth().onAuthStateChanged(function(user) {
+      checkSubscription();
+    });
+  </script>
+</body>
+</html>
